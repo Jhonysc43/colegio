@@ -1,15 +1,17 @@
 """Login, sessão e permissões na interface."""
 from __future__ import annotations
 
+import time
 from datetime import datetime
 
 import streamlit as st
 
 from core import usuarios as us
 from core.banco import registrar_auditoria
+from core.limitador import Limitador
 from core.marca import NOME_SISTEMA, SUBTITULO
 
-CHAVES_SESSAO = ("usuario", "perfil", "nome", "ultima_atividade")
+CHAVES_SESSAO = ("usuario", "perfil", "nome", "ultima_atividade", "credencial", "login_em")
 
 
 def _encerrar(motivo: str | None = None):
@@ -40,9 +42,18 @@ def _primeiro_acesso(con):
     with _centro():
         st.title(f"💼 {NOME_SISTEMA}")
         st.subheader("Primeiro acesso")
+        if not us.codigo_instalacao_configurado():
+            # Segurança (A2): sem código de instalação, ninguém cria o administrador pela tela.
+            st.write("Nenhum usuário cadastrado ainda. O usuário **administrador** é criado por quem "
+                     "instalou o sistema, com o comando abaixo, na pasta do programa:")
+            st.code("python scripts/criar_admin.py", language="bash")
+            st.caption("Depois, recarregue esta página e entre com o usuário criado.")
+            return
         st.write("Nenhum usuário cadastrado ainda. Crie o usuário **administrador**. "
                  "Depois, ele cadastra os demais usuários em Configurações → Usuários.")
         with st.form("primeiro_acesso"):
+            codigo = st.text_input("Código de instalação", type="password",
+                                   help="Informado por quem instalou o sistema.")
             nome = st.text_input("Nome completo")
             login = st.text_input("Usuário", help="Ex.: maria.silva — letras sem acento, números, ponto ou hífen.")
             email = st.text_input("E-mail (opcional)")
@@ -54,7 +65,7 @@ def _primeiro_acesso(con):
                     st.error("As senhas não conferem.")
                 else:
                     try:
-                        u = us.criar_primeiro_administrador(con, login, nome, senha, email)
+                        u = us.criar_primeiro_administrador(con, login, nome, senha, email, codigo=codigo)
                     except us.ErroUsuario as e:
                         st.error(str(e))
                     else:
@@ -68,17 +79,26 @@ def _tela_login(con):
         st.caption(SUBTITULO)
         if st.session_state.get("aviso_login"):
             st.info(st.session_state.pop("aviso_login"))
+        limite = Limitador(st.session_state.setdefault("_limite_login", {}))
         with st.form("login"):
             login = st.text_input("Usuário")
             senha = st.text_input("Senha", type="password")
             if st.form_submit_button("Entrar", type="primary", width="stretch"):
-                r = us.autenticar(con, login, senha)
-                if r.ok:
-                    st.session_state.update(usuario=r.usuario.login, perfil=r.usuario.perfil, nome=r.usuario.nome,
-                                            ultima_atividade=datetime.now().isoformat())
-                    st.rerun()
+                if limite.bloqueado():   # freio por sessão (M2)
+                    st.error("Muitas tentativas sem sucesso. Aguarde alguns minutos e tente de novo.")
                 else:
-                    st.error(r.mensagem)
+                    time.sleep(limite.atraso())
+                    r = us.autenticar(con, login, senha)
+                    if r.ok:
+                        limite.registrar_sucesso()
+                        agora_iso = datetime.now().isoformat()
+                        st.session_state.update(usuario=r.usuario.login, perfil=r.usuario.perfil,
+                                                nome=r.usuario.nome, ultima_atividade=agora_iso, login_em=agora_iso,
+                                                credencial=r.usuario.credencial_versao)
+                        st.rerun()
+                    else:
+                        limite.registrar_falha()
+                        st.error(r.mensagem)
         st.caption("Esqueceu a senha? Peça ao administrador para redefini-la.")
 
 
@@ -97,6 +117,8 @@ def _form_troca_senha(con, login: str, chave: str) -> bool:
             except us.ErroUsuario as e:
                 st.error(str(e))
                 return False
+            # a própria pessoa trocou: esta sessão continua; as outras sessões dela são encerradas (B1)
+            st.session_state["credencial"] = us.buscar(con, login).credencial_versao
             return True
     return False
 
@@ -121,17 +143,13 @@ def exigir_login(con) -> us.Usuario:
         st.stop()
 
     login = usuario_atual()
-    if login:
-        ultima = st.session_state.get("ultima_atividade")
-        limite = us.minutos_sessao()
-        if ultima and (datetime.now() - datetime.fromisoformat(ultima)).total_seconds() > limite * 60:
-            registrar_auditoria(con, login, "sessao_expirada", "")
-            _encerrar(f"Sua sessão expirou após {limite} minutos sem uso. Entre novamente.")
-            login = None
     u = us.buscar(con, login) if login else None
-    if login and (u is None or not u.ativo):
-        _encerrar("Seu acesso foi desativado. Fale com o administrador.")
-        u = None
+    if login:
+        motivo = us.validar_sessao(dict(st.session_state), u)   # B1: senha trocada, 10 h, inatividade
+        if motivo:
+            registrar_auditoria(con, login, "sessao_expirada", motivo)
+            _encerrar(motivo)
+            u = None
     if u is None:
         _tela_login(con)
         st.stop()

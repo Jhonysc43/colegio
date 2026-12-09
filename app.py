@@ -8,9 +8,13 @@ import streamlit as st
 
 from core.marca import NOME_SISTEMA  # noqa: E402
 
-st.set_page_config(page_title=NOME_SISTEMA, page_icon="💼", layout="wide")
+from pathlib import Path  # noqa: E402
+
+_ICONE = Path(__file__).resolve().parent / "assets" / "receita_cnb.png"
+st.set_page_config(page_title=NOME_SISTEMA, page_icon=str(_ICONE) if _ICONE.exists() else "💼", layout="wide")
 
 from core import banco, classificacao  # noqa: E402
+from ui import encerramento  # noqa: E402
 from ui import (boletos, conciliacao, configuracoes, dashboard, importacoes, receita_diaria,  # noqa: E402
                 recuperacao, relatorios, transacoes)
 from core.usuarios import pode_ver  # noqa: E402
@@ -45,6 +49,12 @@ def preparar_banco() -> dict:
     return estado
 
 
+@st.cache_resource
+def ligar_encerramento_automatico() -> bool:
+    """Modo programa: fecha o sistema quando ninguém está com ele aberto (ver ui/encerramento.py)."""
+    return encerramento.iniciar()
+
+
 def conexao():
     """Uma conexão por sessão de usuário: sessões simultâneas não dividem transações."""
     estado = preparar_banco()
@@ -77,6 +87,7 @@ PAGINAS = {
 
 def main():
     aplicar_estilo()
+    ligar_encerramento_automatico()
     estado = preparar_banco()
     if estado["integridade"] != "ok":   # arquivo danificado: só a tela de recuperação
         recuperacao.pagina(estado)

@@ -8,6 +8,7 @@ Type=simple
 User=receitacnb
 WorkingDirectory=/opt/receita-cnb/app
 Environment=CLOUD_FINANCE_DB=/var/lib/receita-cnb/cloud_finance.db
+Environment=CLOUD_FINANCE_LOG_DIR=/var/log/receita-cnb
 Environment=CLOUD_FINANCE_SESSAO_MIN=30
 Environment=STREAMLIT_SERVER_ADDRESS=127.0.0.1
 Environment=STREAMLIT_SERVER_HEADLESS=true
@@ -15,10 +16,21 @@ Environment=STREAMLIT_SERVER_PORT=8501
 ExecStart=/opt/receita-cnb/app/.venv/bin/python -m streamlit run app.py
 Restart=on-failure
 RestartSec=5
-# Endurecimento
+# Endurecimento (segurança B6)
 NoNewPrivileges=true
-ProtectSystem=full
-ReadWritePaths=/var/lib/receita-cnb /var/backups/receita-cnb
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+ReadWritePaths=/var/lib/receita-cnb /var/backups/receita-cnb /var/log/receita-cnb
 
 [Install]
 WantedBy=multi-user.target

@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 import json
-import tempfile
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
-from core import banco, classificacao
+from core import banco, classificacao, restauracao
+from core.arquivos import arquivo_temporario, nome_exibicao
 from core.classificacao import NAO_IDENTIFICADO, OPERADORES
 from core.formatos import formatar_brl
 from core.indicadores import definir_status_excluidos, status_excluidos
@@ -208,32 +208,38 @@ def _backup(con, usuario):
     if st.session_state.get("ultimo_backup"):
         arq = Path(st.session_state["ultimo_backup"])
         st.success(f"Backup salvo em `{arq}`.")
-        st.download_button("⬇️ Baixar uma cópia do backup", data=arq.read_bytes(), file_name=arq.name,
-                           mime="application/octet-stream", key="cfg_baixar_backup")
+        if restauracao.download_permitido():
+            # B10: o arquivo leva tudo, inclusive os hashes de senha; cada download fica na auditoria
+            st.download_button("⬇️ Baixar uma cópia do backup", data=arq.read_bytes(), file_name=arq.name,
+                               mime="application/octet-stream", key="cfg_baixar_backup",
+                               on_click=restauracao.registrar_download, args=(con, usuario, arq))
+            st.caption("A cópia contém todos os dados, inclusive os usuários. Guarde-a em local protegido.")
 
     st.markdown("**Restaurar um backup**")
     st.warning("Restaurar substitui todos os dados atuais pelos do backup. Antes disso, o sistema salva "
                "automaticamente uma cópia dos dados atuais.")
     up = st.file_uploader("Arquivo de backup (.db)", type=["db"], key="cfg_upload_backup")
     if up:
-        tmp = Path(tempfile.mkdtemp()) / up.name
-        tmp.write_bytes(up.getvalue())
-        try:
-            n = banco.validar_backup(tmp)
-        except ValueError as e:
-            st.error(str(e))
-            return
-        st.info(f"Backup válido com {inteiro(n)} registro(s).")
-        ok = st.checkbox("Entendo que os dados atuais serão substituídos.", key="cfg_conf_restaurar")
-        if st.button("Restaurar", disabled=not ok, key="cfg_restaurar"):
-            banco.restaurar_backup(tmp)
-            banco.registrar_auditoria(con, usuario, "restauracao_backup", up.name)
-            st.cache_data.clear()
-            st.cache_resource.clear()            # verifica o arquivo de novo e libera as gravações
-            st.session_state.pop("_con", None)
-            st.success("Backup restaurado.")
-            st.rerun()
-
+        # nome fixo numa pasta temporária própria, apagada ao final (o nome do cliente só vai para a auditoria)
+        with arquivo_temporario(up.getvalue(), ".db") as tmp:
+            try:
+                n = banco.validar_backup(tmp)
+            except ValueError as e:
+                st.error(str(e))
+                return
+            st.info(f"Backup válido com {inteiro(n)} registro(s).")
+            manter = st.checkbox("Manter os usuários e senhas atuais (recomendado)", value=True,
+                                 key="cfg_manter_usuarios",
+                                 help="Desmarcado, voltam os usuários, perfis e senhas da data do backup, "
+                                      "inclusive pessoas que já foram desativadas.")
+            ok = st.checkbox("Entendo que os dados atuais serão substituídos.", key="cfg_conf_restaurar")
+            if st.button("Restaurar", disabled=not ok, key="cfg_restaurar"):
+                restauracao.restaurar(con, usuario, tmp, manter_usuarios=manter, nome_exibido=nome_exibicao(up.name))
+                st.cache_data.clear()
+                st.cache_resource.clear()            # verifica o arquivo de novo e libera as gravações
+                st.session_state.pop("_con", None)
+                st.success("Backup restaurado.")
+                st.rerun()
 
 ACOES = {"importacao": "Importação", "classificacao_manual": "Classificação manual",
          "classificacao_manual_removida": "Classificação manual removida", "regras_alteradas": "Regras alteradas",

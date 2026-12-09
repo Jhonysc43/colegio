@@ -8,6 +8,7 @@ import streamlit as st
 from core.formatos import formatar_brl, formatar_data
 from core.indicadores import MEIOS, resumo, resumo_por, totais_por_dia
 
+from . import tema as T
 from .comum import (CORES_MEIO, CORES_VALOR, ORDEM_RECEITAS, aviso_sem_dados, bloco_meio, card, cor_receita,
                     dados_filtrados, inteiro, layout_grafico, mostrar_grafico, tabela_formatada, texto_periodo)
 
@@ -85,7 +86,7 @@ def pagina(con):
 
     g3, g4 = st.columns(2)
     with g3:
-        fig = go.Figure(go.Bar(x=diario["data_fmt"], y=diario["pagamentos"], marker_color="#2a78d6",
+        fig = go.Figure(go.Bar(x=diario["data_fmt"], y=diario["pagamentos"], marker_color=T.COR_PAGAMENTOS,
                                hovertemplate="%{x}<br>%{y:,} pagamentos<extra></extra>"))
         mostrar_grafico(layout_grafico(fig, "Quantidade de pagamentos por dia"))
     with g4:

@@ -48,7 +48,7 @@ if not exist "%USERPROFILE%\.streamlit\credentials.toml" (
 )
 
 REM 5. Atalho na Area de Trabalho
-powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Receita CNB.lnk'); $s.TargetPath='%RAIZ%Abrir Receita CNB.bat'; $s.WorkingDirectory='%RAIZ%'; $s.IconLocation='%SystemRoot%\System32\shell32.dll,43'; $s.Save()"
+powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Receita CNB.lnk'); $s.TargetPath=$env:SystemRoot+'\System32\wscript.exe'; $s.Arguments='\"%RAIZ%Abrir Receita CNB.vbs\"'; $s.WorkingDirectory='%RAIZ%'; $s.IconLocation='%RAIZ%app\assets\receita_cnb.ico,0'; $s.Description='Receita Colegio Notarial do Brasil'; $s.Save()"
 
 echo.
 echo  Pronto! Use o atalho "Receita CNB" na Area de Trabalho para abrir o sistema.

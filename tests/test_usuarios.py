@@ -18,7 +18,7 @@ class TestSenhas(BaseBanco):
     def test_regras_de_senha(self):
         self.assertTrue(u.validar_senha("curta1"))
         self.assertTrue(u.validar_senha("somenteletras"))
-        self.assertTrue(u.validar_senha("maria2026x", "maria"))
+        self.assertTrue(u.validar_senha("maria2026xyzw", "maria"))
         self.assertFalse(u.validar_senha(SENHA, "maria"))
         self.assertFalse(u.validar_senha(u.gerar_senha_temporaria()))
 
@@ -26,12 +26,12 @@ class TestSenhas(BaseBanco):
 class TestUsuarios(BaseBanco):
     def setUp(self):
         super().setUp()
-        self.admin = u.criar_primeiro_administrador(self.con, "Admin.Fin", "Administradora", SENHA)
+        self.admin = u.criar_primeiro_administrador(self.con, "Admin.Fin", "Administradora", SENHA, via_script=True)
 
     def test_primeiro_admin_so_uma_vez(self):
         self.assertEqual((self.admin.login, self.admin.perfil, self.admin.trocar_senha), ("admin.fin", "administrador", False))
         with self.assertRaises(u.ErroUsuario):
-            u.criar_primeiro_administrador(self.con, "outro", "Outro", SENHA)
+            u.criar_primeiro_administrador(self.con, "outro", "Outro", SENHA, via_script=True)
 
     def test_login(self):
         self.assertTrue(u.autenticar(self.con, "ADMIN.FIN ", SENHA).ok)
@@ -42,24 +42,26 @@ class TestUsuarios(BaseBanco):
     def test_bloqueio_apos_tentativas(self):
         for _ in range(u.MAX_TENTATIVAS):
             r = u.autenticar(self.con, "admin.fin", "errada123")
-        self.assertIn("bloqueado", r.mensagem)
+        self.assertEqual(r.mensagem, "Usuário ou senha incorretos.")   # B2: não revela o bloqueio
         self.assertFalse(u.autenticar(self.con, "admin.fin", SENHA).ok)  # nem com a senha certa
         self.con.execute("UPDATE usuarios SET bloqueado_ate = '2000-01-01T00:00:00'")
         self.assertTrue(u.autenticar(self.con, "admin.fin", SENHA).ok)
 
     def test_novo_usuario_troca_senha_no_primeiro_acesso(self):
-        op = u.criar(self.con, "joana", "Joana", "operador", "Temporaria1", "admin.fin")
+        op = u.criar(self.con, "joana", "Joana", "operador", "Temporaria2026", "admin.fin")
         self.assertTrue(op.trocar_senha)
         with self.assertRaises(u.ErroUsuario):
-            u.trocar_senha(self.con, "joana", "Temporaria1", "Temporaria1")
-        u.trocar_senha(self.con, "joana", "Temporaria1", "NovaSenha99")
+            u.trocar_senha(self.con, "joana", "Temporaria2026", "Temporaria2026")
+        u.trocar_senha(self.con, "joana", "Temporaria2026", "NovaSenha2026")
         self.assertFalse(u.buscar(self.con, "joana").trocar_senha)
-        self.assertTrue(u.autenticar(self.con, "joana", "NovaSenha99").ok)
+        self.assertTrue(u.autenticar(self.con, "joana", "NovaSenha2026").ok)
 
     def test_desativado_nao_entra_e_redefinir(self):
-        u.criar(self.con, "diretor", "Diretor", "consulta", "Temporaria1", "admin.fin")
+        u.criar(self.con, "diretor", "Diretor", "consulta", "Temporaria2026", "admin.fin")
         u.alterar(self.con, "diretor", "admin.fin", ativo=False)
-        self.assertIn("desativado", u.autenticar(self.con, "diretor", "Temporaria1").mensagem)
+        r = u.autenticar(self.con, "diretor", "Temporaria2026")
+        self.assertFalse(r.ok)
+        self.assertEqual(r.mensagem, "Usuário ou senha incorretos.")   # B2: não revela que existe
         u.alterar(self.con, "diretor", "admin.fin", ativo=True)
         temp = u.redefinir_senha(self.con, "diretor", "admin.fin")
         self.assertTrue(u.autenticar(self.con, "diretor", temp).ok)
@@ -70,16 +72,16 @@ class TestUsuarios(BaseBanco):
             u.alterar(self.con, "admin.fin", "admin.fin", perfil="operador")
         with self.assertRaises(u.ErroUsuario):
             u.alterar(self.con, "admin.fin", "outro", ativo=False)
-        u.criar(self.con, "admin2", "Admin 2", "administrador", "Temporaria1", "admin.fin")
+        u.criar(self.con, "admin2", "Admin 2", "administrador", "Temporaria2026", "admin.fin")
         u.alterar(self.con, "admin.fin", "admin2", perfil="operador")
         with self.assertRaises(u.ErroUsuario):
             u.alterar(self.con, "admin2", "admin2", ativo=False)  # não desativa a si mesmo
 
     def test_login_duplicado_e_invalido(self):
         with self.assertRaises(u.ErroUsuario):
-            u.criar(self.con, "admin.fin", "X", "operador", "Temporaria1", "admin.fin")
+            u.criar(self.con, "admin.fin", "X", "operador", "Temporaria2026", "admin.fin")
         with self.assertRaises(u.ErroUsuario):
-            u.criar(self.con, "joão", "X", "operador", "Temporaria1", "admin.fin")
+            u.criar(self.con, "joão", "X", "operador", "Temporaria2026", "admin.fin")
 
     def test_auditoria(self):
         u.autenticar(self.con, "admin.fin", SENHA)

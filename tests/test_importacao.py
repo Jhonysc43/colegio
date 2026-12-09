@@ -53,6 +53,12 @@ class BaseBanco(unittest.TestCase):
         self.con.close()
         shutil.rmtree(self.tmp)
 
+    def criar_admin_teste(self, login="teste"):
+        """Administrador para os testes que chamam funções protegidas (segurança B9)."""
+        self.con.execute("INSERT INTO usuarios (login, nome, perfil, senha_hash, ativo, trocar_senha, criado_em,"
+                         " tentativas_falhas) VALUES (?, 'Teste', 'administrador', 'x', 1, 0, '2026-01-01', 0)",
+                         (login,))
+
     def copia_modificada(self, alterar):
         destino = self.tmp / "modificada.xlsx"
         wb = openpyxl.load_workbook(REFERENCIA)

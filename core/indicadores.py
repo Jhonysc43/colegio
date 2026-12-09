@@ -73,6 +73,8 @@ def status_excluidos(con) -> list[str]:
 
 
 def definir_status_excluidos(con, status: list[str], usuario: str | None) -> None:
+    from .usuarios import exigir_permissao
+    exigir_permissao(con, usuario, "regra_inclusao")   # segurança B9
     gravar_config(con, "status_excluidos", json.dumps(sorted(status), ensure_ascii=False))
     registrar_auditoria(con, usuario, "regra_inclusao_status", json.dumps(sorted(status), ensure_ascii=False))
 

@@ -25,6 +25,20 @@ from .marca import NOME_SISTEMA
 from .indicadores import boletos_por_dia, receita_diaria, resumo_por, totais_por_dia
 
 FORMATO_RS = '"R$" #,##0.00'
+
+# Segurança (M1): texto que começa com estes caracteres vira fórmula no Excel/LibreOffice
+# (ex.: =HYPERLINK(...), =WEBSERVICE(...)). As colunas originais vêm da planilha da intermediadora
+# e podem trazer texto digitado por quem pagou.
+INICIO_DE_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+
+def eh_texto_perigoso(v) -> bool:
+    return isinstance(v, str) and v.startswith(INICIO_DE_FORMULA)
+
+
+def neutralizar_csv(v):
+    """No CSV não existe "tipo texto": prefixa com apóstrofo (recomendação OWASP)."""
+    return "'" + v if eh_texto_perigoso(v) else v
 AZUL = "0B2545"
 
 
@@ -239,6 +253,8 @@ def gerar_excel(rel: Relatorio) -> bytes:
                 if col in t.datas and isinstance(v, str) and len(v) >= 10 and v[4] == "-":
                     v = formatar_data(v)
                 cel = ws.cell(row=i, column=j, value=v)
+                if eh_texto_perigoso(v):
+                    cel.data_type = "s"   # grava como texto: o conteúdo fica igual, mas não executa
                 if col in t.moedas:
                     cel.number_format = FORMATO_RS
             if df.columns.size and str(linha[0]) == "TOTAL":
@@ -261,5 +277,7 @@ def gerar_csv(rel: Relatorio, indice: int = 0) -> bytes:
             df[c] = df[c].map(lambda v: formatar_data(v) if isinstance(v, str) and len(v) >= 10 and v[4] == "-" else v)
     cab = (f"{NOME_SISTEMA} — {rel.titulo} — {t.nome}\nPeríodo: {rel.periodo}\nFiltros: {rel.filtros}\n"
            f"Gerado em: {rel.gerado_em}\n\n")
+    df = df.map(neutralizar_csv)
+    df.columns = [neutralizar_csv(c) for c in df.columns]
     corpo = df.to_csv(sep=";", decimal=",", index=False)
     return (cab + corpo).encode("utf-8-sig")

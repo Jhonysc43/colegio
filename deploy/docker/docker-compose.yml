@@ -11,6 +11,8 @@ services:
       CLOUD_FINANCE_SESSAO_MIN: "30"
     volumes:
       - receita-dados:/dados       # banco e backups persistem fora do contêiner
+      - receita-logs:/logs         # log de auditoria, separado do banco
 
 volumes:
   receita-dados:
+  receita-logs:

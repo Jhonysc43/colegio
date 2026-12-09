@@ -11,43 +11,44 @@ from core.formatos import formatar_brl, formatar_data
 from core.indicadores import (MEIOS, Filtros, aplicar_filtros, aplicar_regra_inclusao, carregar_dataframe,
                               status_excluidos)
 
-AZUL_MARINHO = "#0B2545"
+from . import tema as T
 
-# Paleta categórica validada (daltonismo e separação) — cada entidade tem cor fixa,
-# que não muda quando um filtro remove outras séries.
-CORES_MEIO = {"Pix": "#2a78d6", "Cartão": "#eb6834", "Boleto": "#1baf7a"}
-ORDEM_RECEITAS = ["CENSEC", "Fatura quinzenal tabelião", "e-Not Assina", "e-Not Certidões/AEV",
-                  "e-Not Provas", "BuscaCEP", "Desmaterialização e-Not Auto"]
-_SLOTS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6"]
-CINZA = "#8a8f98"
-CORES_VALOR = {"Valor bruto": "#2a78d6", "Valor líquido": "#1baf7a"}
+AZUL_MARINHO = T.MENU_FUNDO
+
+# Cores fixas por entidade (definidas em ui/tema.py): não mudam quando um filtro remove outras séries.
+CORES_MEIO = {"Pix": T.COR_PIX, "Cartão": T.COR_CARTAO, "Boleto": T.COR_BOLETO}
+ORDEM_RECEITAS = list(T.COR_RECEITAS)
+CINZA = T.COR_OUTRAS
+CORES_VALOR = {"Valor bruto": T.COR_VALOR_BRUTO, "Valor líquido": T.COR_VALOR_LIQUIDO}
 
 
 def cor_receita(nome: str) -> str:
-    if nome in ORDEM_RECEITAS:
-        return _SLOTS[ORDEM_RECEITAS.index(nome)]
-    return CINZA
+    return T.COR_RECEITAS.get(nome, T.COR_OUTRAS)
 
 
 def aplicar_estilo():
     st.markdown(
         f"""
         <style>
-          .stApp {{ background-color: #F6F8FB; }}
-          [data-testid="stSidebar"] {{ background-color: {AZUL_MARINHO}; }}
+          .stApp {{ background-color: {T.PAGINA_FUNDO}; }}
+          [data-testid="stSidebar"] {{ background-color: {T.MENU_FUNDO}; }}
           [data-testid="stSidebar"] p, [data-testid="stSidebar"] label, [data-testid="stSidebar"] span,
-          [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {{ color: #FFFFFF; }}
-          [data-testid="stSidebar"] input, [data-testid="stSidebar"] [data-baseweb="select"] span {{ color: #1F2937; }}
-          .cf-card {{ background:#FFFFFF; border:1px solid #E3E8EF; border-radius:10px; padding:12px 16px;
+          [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {{ color: {T.MENU_TEXTO}; }}
+          [data-testid="stSidebar"] input, [data-testid="stSidebar"] [data-baseweb="select"] span {{ color: {T.MENU_TEXTO_CAMPOS}; }}
+          [data-testid="stSidebar"] button p,
+          [data-testid="stSidebar"] [data-testid="stExpander"] summary *,
+          [data-testid="stSidebar"] [data-testid="stDateInput"] input {{ color: {T.MENU_TEXTO_CAMPOS}; }}
+          [data-testid="stSidebar"] [data-testid="stDateInput"] [data-baseweb="input"] * {{ color: {T.MENU_TEXTO_CAMPOS} !important; -webkit-text-fill-color: {T.MENU_TEXTO_CAMPOS} !important; }}
+          .cf-card {{ background:{T.CARD_FUNDO}; border:1px solid {T.CARD_BORDA}; border-radius:10px; padding:12px 16px;
                       height:100%; }}
-          .cf-card .rot {{ color:#5B6B7F; font-size:0.82rem; margin-bottom:2px; }}
-          .cf-card .val {{ color:{AZUL_MARINHO}; font-size:1.3rem; font-weight:600; line-height:1.3; }}
-          .cf-card .sub {{ color:#5B6B7F; font-size:0.78rem; }}
-          .cf-meio {{ background:#FFFFFF; border:1px solid #E3E8EF; border-radius:10px; padding:12px 16px; }}
-          .cf-meio h4 {{ margin:0 0 6px 0; color:{AZUL_MARINHO}; font-size:1rem; }}
+          .cf-card .rot {{ color:{T.TEXTO_SECUNDARIO}; font-size:0.82rem; margin-bottom:2px; }}
+          .cf-card .val {{ color:{T.CARD_NUMERO}; font-size:1.3rem; font-weight:600; line-height:1.3; }}
+          .cf-card .sub {{ color:{T.TEXTO_SECUNDARIO}; font-size:0.78rem; }}
+          .cf-meio {{ background:{T.CARD_FUNDO}; border:1px solid {T.CARD_BORDA}; border-radius:10px; padding:12px 16px; }}
+          .cf-meio h4 {{ margin:0 0 6px 0; color:{T.CARD_NUMERO}; font-size:1rem; }}
           .cf-meio .lin {{ display:flex; justify-content:space-between; font-size:0.9rem; padding:2px 0;
-                           color:#1F2937; }}
-          .cf-meio .lin span:first-child {{ color:#5B6B7F; }}
+                           color:{T.TEXTO}; }}
+          .cf-meio .lin span:first-child {{ color:{T.TEXTO_SECUNDARIO}; }}
           .cf-tag {{ display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }}
         </style>
         """,
@@ -64,7 +65,7 @@ def bloco_meio(nome: str, r: dict, nota: str = ""):
     linhas = [("Pagamentos", inteiro(r["pagamentos"])), ("Valor bruto", formatar_brl(r["bruto_cent"])),
               ("Custo financeiro", formatar_brl(r["custo_cent"])), ("Valor líquido", formatar_brl(r["liquido_cent"]))]
     html = "".join(f'<div class="lin"><span>{a}</span><span>{b}</span></div>' for a, b in linhas)
-    nota_html = f'<div class="sub" style="color:#5B6B7F;font-size:0.75rem;margin-top:4px">{nota}</div>' if nota else ""
+    nota_html = f'<div class="sub" style="color:{T.TEXTO_SECUNDARIO};font-size:0.75rem;margin-top:4px">{nota}</div>' if nota else ""
     st.markdown(f'<div class="cf-meio"><h4><span class="cf-tag" style="background:{CORES_MEIO.get(nome, CINZA)}">'
                 f'</span>{nome}</h4>{html}{nota_html}</div>', unsafe_allow_html=True)
 
@@ -106,16 +107,16 @@ def extrair_original(df: pd.DataFrame, colunas: list[str]) -> pd.DataFrame:
 
 def layout_grafico(fig, titulo: str, altura: int = 320):
     fig.update_layout(
-        title=dict(text=titulo, font=dict(size=15, color=AZUL_MARINHO), x=0, xanchor="left"),
+        title=dict(text=titulo, font=dict(size=15, color=T.GRAFICO_TITULO), x=0, xanchor="left"),
         separators=",.",  # 1.234,56
         height=altura, margin=dict(l=10, r=10, t=50, b=10),
-        plot_bgcolor="#FFFFFF", paper_bgcolor="#FFFFFF",
-        font=dict(color="#374151", size=12),
+        plot_bgcolor=T.GRAFICO_FUNDO, paper_bgcolor=T.GRAFICO_FUNDO,
+        font=dict(color=T.GRAFICO_TEXTO, size=12),
         legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="right", x=1, title_text=""),
-        hoverlabel=dict(bgcolor="#FFFFFF", font_color="#1F2937"),
+        hoverlabel=dict(bgcolor=T.GRAFICO_FUNDO, font_color=T.TEXTO),
     )
-    fig.update_xaxes(showgrid=False, linecolor="#D1D5DB", title_text="")
-    fig.update_yaxes(gridcolor="#EEF1F5", zeroline=False, title_text="")
+    fig.update_xaxes(showgrid=False, linecolor=T.GRAFICO_EIXO, title_text="")
+    fig.update_yaxes(gridcolor=T.GRAFICO_LINHAS_GRADE, zeroline=False, title_text="")
     return fig
 
 

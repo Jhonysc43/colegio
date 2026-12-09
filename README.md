@@ -21,7 +21,7 @@ classificar as receitas, conferir os valores e gerar relatórios, substituindo o
   tentativas, sessão com expiração e auditoria completa.
 - **Banco SQLite** com backup diário, verificação de integridade e tela de recuperação; funciona
   no computador, em pasta de rede compartilhada ou como serviço num servidor.
-- **71 testes automáticos** (`unittest`).
+- **75 testes automáticos** (`unittest`).
 
 ## Rodar a demonstração
 
@@ -74,8 +74,9 @@ pasta ou use a função de backup (`core/banco.py: fazer_backup`).
 
 ## Acesso e usuários
 
-- **Primeiro acesso:** na primeira vez que o sistema abre sem usuários, ele pede para criar o
-  **administrador**. Não existe usuário nem senha padrão no código.
+- **Primeiro acesso:** o primeiro **administrador** é criado pelo `Criar administrador.bat` (pasta
+  de rede) ou por `python scripts/criar_admin.py` (servidor). A tela só faz isso se a TI definir
+  `CLOUD_FINANCE_CODIGO_INSTALACAO`. Não existe usuário nem senha padrão no código.
 - O administrador cadastra os demais em **Configurações → Usuários**. O sistema gera uma senha
   temporária, e a pessoa cria a própria senha no primeiro acesso.
 - Perfis:
@@ -86,7 +87,7 @@ pasta ou use a função de backup (`core/banco.py: fazer_backup`).
 | Operador | Importar, classificar manualmente, resolver conflitos, ver tudo e exportar |
 | Consulta | Dashboard, Receita Diária, Boletos, Transações, Conciliação e Relatórios (com exportação), sem alterar dados |
 
-- Senha: mínimo de 8 caracteres, com letras e números. São guardadas apenas como hash scrypt com sal.
+- Senha: mínimo de 12 caracteres, com letras e números. São guardadas apenas como hash scrypt com sal (n=2^17; hashes antigos são refeitos no próximo login).
 - 5 tentativas erradas bloqueiam o usuário por 15 minutos.
 - A sessão expira após 30 minutos sem uso (`CLOUD_FINANCE_SESSAO_MIN`). Atualizar a página (F5) também pede login.
 - Usuários não são apagados, só desativados, e sempre existe pelo menos um administrador ativo.
@@ -97,6 +98,10 @@ pasta ou use a função de backup (`core/banco.py: fazer_backup`).
 Substitua as pastas `core`, `ui`, `tests`, `scripts` e os arquivos `app.py`,
 `requirements.txt` e `README.md`. **Não apague a pasta `dados`** — é nela que
 estão as importações já feitas. Depois rode `pip install -r requirements.txt`.
+
+## Segurança
+
+As correções do relatório de segurança (A1 a B10) e o que depende da TI estão em `SEGURANCA.md`.
 
 ## Testes
 
@@ -141,10 +146,12 @@ python scripts/importar.py dados/amostra_ficticia.xlsx --data-entrada 09/11/2026
 | `app.py` | Menu lateral e navegação |
 | `core/` | Regras e cálculos (sem interface): importação, classificação, indicadores, conciliação, relatórios, banco |
 | `ui/` | Telas: Dashboard, Receita Diária, Boletos, Transações, Conciliação, Relatórios, Importações, Configurações |
-| `tests/` | 71 testes automáticos com a planilha fictícia |
+| `tests/` | 75 testes automáticos com a planilha fictícia |
 | `dados/` | Banco de dados e backups (**não apagar**) |
 | `deploy/` | `pasta_rede/` (atalhos da pasta Z:) e alternativas de servidor: NSSM, IIS, systemd, nginx, Docker |
 | `.streamlit/` | Configuração do Streamlit (limite de upload, tema, sem estatísticas externas) |
+| `ui/tema.py` | **Todas as cores do sistema**, comentadas (menu, páginas, cards, gráficos) |
+| `assets/` | Ícone do programa (.ico) e da aba do navegador (.png) |
 
 Valores são guardados em centavos (inteiros) para evitar erro de arredondamento;
 o conteúdo original de todas as colunas é guardado sem alteração.

@@ -8,7 +8,7 @@ usar o sistema. Não é preciso instalar nada no servidor.
  Computador de cada usuário                      Servidor de arquivos (Z:)
  ┌──────────────────────────────────┐             ┌────────────────────────────────────────┐
  │ atalho "Receita CNB"             │             │ Z:\ReceitaCNB\                         │
- │   → Python + bibliotecas locais  │  lê o       │   Abrir Receita CNB.bat                │
+ │   → Python + bibliotecas locais  │  lê o       │   Abrir Receita CNB.vbs                │
  │     (%LOCALAPPDATA%\ReceitaCNB)  │  programa   │   Instalar neste computador.bat        │
  │   → navegador em localhost:8501  │ ◄────────── │   app\   (programa)                    │
  │     (só este computador acessa)  │  lê e grava │   dados\cloud_finance.db (dados)       │
@@ -25,7 +25,7 @@ usar o sistema. Não é preciso instalar nada no servidor.
    `cloud_finance`, mantendo a pasta `dados`).
 3. Abra a pasta `deploy\pasta_rede` e dê dois cliques em **Montar pasta do sistema.bat**.
 4. Confirme a pasta de destino (padrão `Z:\ReceitaCNB`, basta teclar Enter).
-5. O script copia o programa para `Z:\ReceitaCNB\app`, coloca os dois atalhos na raiz e, na
+5. O script copia o programa para `Z:\ReceitaCNB\app`, coloca os arquivos de abrir e instalar na raiz e, na
    primeira vez, **leva os dados atuais** do computador para `Z:\ReceitaCNB\dados`. A cópia é
    conferida e o script nunca substitui dados que já estejam na rede.
 6. A partir daí, **use sempre a versão da rede**. A cópia local deixa de ser usada.
@@ -36,15 +36,26 @@ usar o sistema. Não é preciso instalar nada no servidor.
    PATH" marcado). A instalação por usuário não exige administrador; a TI também pode distribuir.
 2. Dê dois cliques em **Z:\ReceitaCNB\Instalar neste computador.bat**. Ele cria o ambiente do
    sistema em `%LOCALAPPDATA%\ReceitaCNB`, instala as bibliotecas e cria o atalho
-   **Receita CNB** na Área de Trabalho. Leva alguns minutos e precisa de internet, a não ser
+   **Receita CNB**, com ícone próprio, na Área de Trabalho. Leva alguns minutos e precisa de internet, a não ser
    que exista a pasta `Z:\ReceitaCNB\pacotes` (item 7).
+3. **Só na primeira instalação, no computador da administradora:** dê dois cliques em
+   **Z:\ReceitaCNB\Criar administrador.bat** e informe usuário, nome e senha (a senha não aparece
+   enquanto é digitada). Por segurança, a tela do sistema não cria o primeiro administrador.
 
 ### A.3 Usar
 
-Dê dois cliques no atalho **Receita CNB**. Uma janela preta abre e, em seguida, o navegador
-com a tela de login. **A janela preta precisa ficar aberta** enquanto o sistema é usado. Para
-sair: feche o navegador e depois a janela. Se clicar no atalho com o sistema já aberto, ele só
-abre o navegador de novo.
+Dê dois cliques no atalho **Receita CNB** (ícone azul-marinho com "R$" e barras verdes). Aparece
+por 3 segundos o aviso "Abrindo o sistema..." e, em seguida, o navegador abre na tela de login.
+**Não há janela preta:** o sistema roda escondido.
+
+- **Para fechar:** basta fechar o navegador. Dez minutos depois, sem nenhuma aba aberta, o sistema
+  se encerra sozinho (`CLOUD_FINANCE_AUTO_ENCERRAR_MIN` no `Abrir Receita CNB.bat`).
+- Clicar no atalho com o sistema já aberto só abre o navegador de novo. Dois cliques seguidos não
+  abrem o sistema em dobro.
+- Se algo der errado, aparece uma mensagem indicando o arquivo de registro
+  `%LOCALAPPDATA%\ReceitaCNB\ultima_execucao.log`.
+- Para ver as mensagens na tela (diagnóstico), dê dois cliques diretamente no
+  `Abrir Receita CNB.bat`: ele abre com a janela preta.
 
 ### A.4 Permissões da pasta (TI)
 
@@ -55,6 +66,7 @@ Directory, por exemplo "Receita CNB", com as 6 pessoas.
 |---|---|---|
 | `Z:\ReceitaCNB` e `app\` | Leitura e execução | Modificar (para instalar atualizações) |
 | `Z:\ReceitaCNB\dados\` | **Modificar**, também para os diretores, porque o login grava a auditoria | Modificar |
+| `Z:\ReceitaCNB\logs\` | **Modificar** (cópia da auditoria em arquivo, um por computador) | Modificar |
 
 Quem não está no grupo não consegue abrir o programa nem ler o arquivo de dados. Dentro do
 sistema continuam valendo o login e os perfis (Administrador, Operador, Consulta).
@@ -135,7 +147,7 @@ Arquivos prontos em `deploy\windows\`.
    atualização nunca toque nos dados.
 5. **Leve os dados atuais** para o caminho do banco (item 5 deste guia).
 6. **Teste manualmente**: rode `deploy\windows\iniciar_servidor.bat` e abra
-   `http://localhost:8501` no servidor. Feche com Ctrl + C.
+   `http://localhost:8501` **no próprio servidor**. Feche com Ctrl + C.
 7. **Instale o serviço**: baixe o NSSM (https://nssm.cc), coloque `nssm.exe` no PATH e rode
    `deploy\windows\instalar_servico.bat` como Administrador. Ele:
    - cria o serviço **ReceitaCNB**, com início automático e log em `C:\ReceitaCNB\app\logs`;
@@ -148,10 +160,11 @@ Arquivos prontos em `deploy\windows\`.
    3. Crie um site com binding HTTPS (porta 443) e o certificado da empresa, apontando para uma
       pasta vazia (ex.: `C:\ReceitaCNB\iis`).
    4. Copie `deploy\windows\web.config` para essa pasta.
-   5. Em `configuracao.bat`, troque `STREAMLIT_SERVER_ADDRESS` para `127.0.0.1`, rode
-      `instalar_servico.bat` de novo e reinicie o serviço (`nssm restart ReceitaCNB`). Assim,
-      o acesso passa a ser só pelo IIS.
-9. **Firewall**: libere a porta 443 para a rede interna. Não libere a 8501 para a rede.
+   5. O `configuracao.bat` já vem com `STREAMLIT_SERVER_ADDRESS=127.0.0.1`: o sistema só aceita
+      conexões do próprio servidor, e a rede acessa pelo IIS. Não troque para `0.0.0.0`.
+9. **Firewall**: libere a porta 443 para a rede interna. O `instalar_servico.bat` cria a regra
+   "ReceitaCNB - bloquear porta interna", que bloqueia a entrada na 8501. Confira: de outra
+   máquina, `http://<servidor>:8501` **não** deve responder.
 
 Comandos úteis: `nssm status ReceitaCNB`, `nssm restart ReceitaCNB`, `nssm stop ReceitaCNB`.
 
@@ -207,8 +220,9 @@ Hoje os dados estão no computador da administradora.
    juntos. As pessoas entram com os mesmos usuários e senhas.
 4. A partir daí, **pare de usar a cópia local** para não haver dois bancos diferentes.
 
-Se preferir começar vazio, basta não copiar o banco: no primeiro acesso, o sistema pede para
-criar o administrador.
+Se preferir começar vazio, basta não copiar o banco e criar o administrador no servidor com
+`python scripts/criar_admin.py --banco <caminho do banco>` (no Docker:
+`docker compose exec receita python scripts/criar_admin.py`).
 
 ## 6. Backups
 
@@ -250,6 +264,8 @@ computador.bat" passa a usá-la sozinho, sem internet. Nas opções de servidor,
 ## 9. Checklist depois da implantação (opções B, C e D)
 
 - [ ] `https://<nome interno>/_stcore/health` responde `ok`
+- [ ] `curl -I https://<nome interno>` mostra `Strict-Transport-Security`, `X-Frame-Options` e
+      `Content-Security-Policy`, e não mostra a versão do servidor
 - [ ] A tela de login abre pelo endereço HTTPS, com o cadeado do certificado
 - [ ] `http://<servidor>:8501` **não** abre a partir de outro computador da rede (acesso só pelo proxy)
 - [ ] A administradora entra e vê os dados que existiam no computador dela
@@ -266,7 +282,8 @@ No modo pasta de rede:
 |---|---|---|
 | "Este computador ainda não foi preparado" | Falta rodar o instalador nesse computador | Rode `Instalar neste computador.bat` |
 | "Python 3.11 ou mais recente não foi encontrado" | Python ausente ou antigo | Instale pelo python.org com "Add Python to PATH" |
-| "Port 8501 is already in use" | Outro programa usa a porta | Feche o outro programa, ou troque `PORTA` no `Abrir Receita CNB.bat` |
+| "Não foi possível abrir o sistema" | Veja o `ultima_execucao.log` indicado na mensagem | Causa mais comum: outro programa usando a porta 8501 (troque `PORTA` no `Abrir Receita CNB.bat`) |
+| O navegador mostra "Connection error" depois de um tempo | O sistema se encerrou: o navegador ficou fechado, ou o computador hibernou, por mais de 10 minutos | Clique no atalho de novo |
 | Gravação demora alguns segundos | Outro computador está gravando (tranca) | Normal: o sistema espera a vez, por até 2 minutos |
 | "Outra gravação está em andamento há muito tempo" | Um computador travou no meio de uma gravação | Aguarde: a tranca é liberada em até 10 minutos |
 | Tela de recuperação ao abrir | O arquivo de dados apresentou problema | O administrador restaura o backup mais recente por essa tela |
@@ -276,16 +293,50 @@ Nas opções de servidor:
 | Sintoma | Causa provável | O que fazer |
 |---|---|---|
 | A página abre mas fica em "Please wait..." ou "Connecting" | O proxy não repassa o WebSocket | IIS: instale "WebSocket Protocol" e confira o ARR. nginx: confira `Upgrade` e `Connection` |
-| Erro 413 ao importar planilha | O limite de upload do proxy é menor que o do sistema | IIS: `maxAllowedContentLength`; nginx: `client_max_body_size` (os arquivos já trazem 200 MB) |
+| Erro 413 ao importar planilha | O limite de upload do proxy é menor que o do sistema | IIS: `maxAllowedContentLength`; nginx: `client_max_body_size` (os arquivos já trazem 50 MB, o mesmo `maxUploadSize` do `.streamlit/config.toml`) |
 | Todos precisam entrar de novo de repente | O serviço reiniciou (as sessões ficam na memória) | Normal após reinício ou atualização; veja o log se acontecer sem motivo |
 | "database is locked" no log | Gravação muito longa de outra sessão, ou antivírus segurando o arquivo | O sistema espera até 30 s; exclua a pasta do banco da varredura em tempo real do antivírus |
 | O serviço não inicia | Caminho do Python ou do banco errado | Rode `iniciar_servidor.bat` à mão para ver a mensagem; confira `configuracao.bat` |
 
+## 10.1 Cabeçalhos de segurança e limite de requisições (opções B e C)
+
+Os arquivos `deploy/linux/nginx-receita-cnb.conf` e `deploy/windows/web.config` já trazem:
+
+- **Cabeçalhos:** HSTS, `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`
+  (a página não pode ser embutida em outro site), `X-Content-Type-Options: nosniff` e
+  `Referrer-Policy: no-referrer`; sem versão do servidor nas respostas.
+- **TLS:** nginx só com TLS 1.2 e 1.3. No IIS, o TLS é configurado no Windows (por exemplo, com o
+  IIS Crypto, modelo "Best Practices").
+- **Limite por origem:** nginx com `limit_req` (10 requisições/s com rajada de 40; envio de
+  arquivos 1/s com rajada de 5). No IIS, instale o recurso **IP and Domain Restrictions** e só
+  então tire do comentário o bloco `dynamicIpSecurity` do `web.config`. Sem o recurso, esse bloco
+  faz o site parar de abrir.
+
+Para conferir: `curl -I https://receita.cnb.local` deve mostrar os cabeçalhos acima, e a página
+não deve abrir dentro de um `iframe` de outro endereço.
+
 ## 11. Segurança
 
-- Senhas guardadas apenas como hash scrypt com sal; não há usuário nem senha padrão no código.
+- Resumo das correções do relatório de segurança e lista do que depende da TI: `SEGURANCA.md`.
+- Senhas guardadas apenas como hash scrypt com sal (n=2^17), mínimo de 12 caracteres; não há
+  usuário nem senha padrão no código.
+- O primeiro administrador é criado pelo script (`scripts/criar_admin.py` ou
+  `Criar administrador.bat`). A tela só cria se a TI definir `CLOUD_FINANCE_CODIGO_INSTALACAO`
+  (12+ caracteres); apague a variável depois.
+- Além do bloqueio por usuário, cada sessão do navegador é freada depois de 3 erros e bloqueada por
+  15 minutos depois de 10. A sessão dura no máximo `CLOUD_FINANCE_SESSAO_MAX_HORAS` (padrão 10) e
+  cai quando a senha é trocada ou redefinida.
+- Dependências: numa máquina com internet, `python scripts/verificar_dependencias.py` gera o
+  `requirements.lock` com hashes e roda o pip-audit; instale no servidor com
+  `pip install --require-hashes -r requirements.lock`.
+- Backup pela tela: só administrador, cada download fica na auditoria;
+  `CLOUD_FINANCE_DOWNLOAD_BACKUP=0` desliga o botão. Restaurar pela tela mantém os usuários e
+  senhas atuais (opção marcada por padrão).
 - 5 tentativas erradas bloqueiam o usuário por 15 minutos; a sessão expira após 30 minutos sem uso.
-- Todas as ações relevantes ficam na auditoria (Configurações → Auditoria).
+- Todas as ações relevantes ficam na auditoria (Configurações → Auditoria) e também num log em
+  arquivo **fora da pasta do banco** (`CLOUD_FINANCE_LOG_DIR`; padrão: pasta `logs` ao lado da
+  pasta `dados`), um arquivo por computador, com rotação de 5 x 5 MB. Esse log sobrevive a uma
+  restauração de backup; inclua-o na retenção de logs da TI.
 - Acesso só pela rede interna e por HTTPS. A porta 8501 escuta apenas localmente quando há proxy.
 - O Streamlit não envia estatísticas de uso para fora (`gatherUsageStats = false`).
 - O arquivo do banco contém os dados financeiros: restrinja a pasta ao usuário do serviço e aos

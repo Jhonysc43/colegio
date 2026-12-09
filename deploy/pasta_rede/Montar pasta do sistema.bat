@@ -25,12 +25,15 @@ echo  ATENCAO: todos devem FECHAR o sistema antes de continuar (atualizacao do p
 pause
 
 if not exist "%DESTINO%\dados" mkdir "%DESTINO%\dados"
+if not exist "%DESTINO%\logs" mkdir "%DESTINO%\logs"
 
 echo Copiando o programa...
 robocopy "%ORIGEM%" "%DESTINO%\app" /MIR /XD .venv dados logs __pycache__ .git /XF *.pyc /NFL /NDL /NJH /NJS /NP
 if %ERRORLEVEL% GEQ 8 goto erro
 copy /Y "%ORIGEM%\deploy\pasta_rede\Abrir Receita CNB.bat" "%DESTINO%\" >nul || goto erro
 copy /Y "%ORIGEM%\deploy\pasta_rede\Instalar neste computador.bat" "%DESTINO%\" >nul || goto erro
+copy /Y "%ORIGEM%\deploy\pasta_rede\Abrir Receita CNB.vbs" "%DESTINO%\" >nul || goto erro
+copy /Y "%ORIGEM%\deploy\pasta_rede\Criar administrador.bat" "%DESTINO%\" >nul || goto erro
 
 if exist "%DESTINO%\dados\cloud_finance.db" (
     echo Os dados ja estao na rede: foram mantidos como estao.
@@ -41,7 +44,8 @@ if exist "%DESTINO%\dados\cloud_finance.db" (
 
 echo.
 echo  Pronto. Pasta do sistema: %DESTINO%
-echo  Em cada computador, execute uma vez "%DESTINO%\Instalar neste computador.bat".
+echo  Em cada computador, execute uma vez "%DESTINO%\Instalar neste computador.bat"
+echo  (inclusive nos que ja usavam o sistema, para trocar o atalho pelo novo, com icone).
 echo.
 pause
 exit /b 0

@@ -8,6 +8,7 @@ import streamlit as st
 from core.formatos import formatar_brl, formatar_data
 from core.indicadores import boletos_por_dia, resumo
 
+from . import tema as T
 from .comum import (CORES_MEIO, aviso_sem_dados, card, dados_filtrados, extrair_original, inteiro, layout_grafico,
                     mostrar_grafico, tabela_formatada, texto_periodo)
 
@@ -81,7 +82,7 @@ def pagina(con):
         fig.update_layout(barmode="stack")
         mostrar_grafico(layout_grafico(fig, "Boletos processados por dia"))
     with g2:
-        fig = go.Figure(go.Bar(x=t["data_fmt"], y=t["liquido_cent"] / 100, marker_color="#0B2545",
+        fig = go.Figure(go.Bar(x=t["data_fmt"], y=t["liquido_cent"] / 100, marker_color=T.COR_ENTRADA_BOLETOS,
                                hovertemplate="%{x}<br>R$ %{y:,.2f}<extra></extra>"))
         mostrar_grafico(layout_grafico(fig, "Entrada líquida de boletos por dia"))
 

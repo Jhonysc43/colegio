@@ -1,0 +1,36 @@
+# Configuração do Streamlit (relatório de segurança, A3).
+# Cada opção também pode ser definida por variável de ambiente (ex.: STREAMLIT_SERVER_PORT=8501).
+
+[global]
+developmentMode = false
+
+[server]
+# headless e address ficam nas configurações de cada forma de uso (deploy/), por variável de ambiente:
+# STREAMLIT_SERVER_HEADLESS=true e STREAMLIT_SERVER_ADDRESS=127.0.0.1. Assim, no modo pasta de rede,
+# o atalho continua abrindo o navegador sozinho.
+port = 8501
+# Limite por arquivo enviado. Manter igual ao do proxy (nginx client_max_body_size, IIS
+# maxAllowedContentLength). Confirmar com a maior planilha real antes de reduzir.
+maxUploadSize = 50
+enableXsrfProtection = true
+enableCORS = true
+enableStaticServing = false
+runOnSave = false
+fileWatcherType = "none"        # não recarrega se arquivos mudarem no servidor
+
+[browser]
+gatherUsageStats = false        # não envia estatísticas de uso para fora
+
+[client]
+# Sem detalhes técnicos de erro no navegador; o erro completo fica no log do serviço
+# (modo pasta de rede: %LOCALAPPDATA%\ReceitaCNB\ultima_execucao.log).
+showErrorDetails = "none"
+toolbarMode = "viewer"
+
+[theme]
+# Cores dos botões e campos nativos. As demais cores do sistema ficam em ui/tema.py.
+base = "light"
+primaryColor = "#0B2545"
+backgroundColor = "#F6F8FB"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1F2937"

@@ -142,9 +142,51 @@ def _texto_id(v) -> str | None:
     return str(v).strip()
 
 
+# Segurança (M5): um .xlsx é um zip. Antes de abrir, confere o tamanho descompactado, a razão de
+# compressão e a ausência de DOCTYPE/ENTITY nos XML (bomba de expansão), mesmo sem o defusedxml.
+LIMITE_DESCOMPACTADO = 400 * 1024 * 1024
+RAZAO_MAXIMA = 100          # planilhas reais da intermediadora: 6 a 9
+MAX_ITENS = 10_000
+
+
+def conferir_arquivo_xlsx(caminho: Path, limite: int = LIMITE_DESCOMPACTADO, razao_maxima: float = RAZAO_MAXIMA) -> None:
+    import zipfile
+    msg = "O arquivo não parece uma planilha .xlsx válida."
+    if not zipfile.is_zipfile(caminho):
+        raise ErroImportacao(msg)
+    try:
+        with zipfile.ZipFile(caminho) as z:
+            itens = z.infolist()
+            if len(itens) > MAX_ITENS:
+                raise ErroImportacao(msg)
+            if sum(i.file_size for i in itens) > limite:
+                raise ErroImportacao("A planilha é grande demais depois de descompactada. "
+                                     "Divida o período em arquivos menores.")
+            for i in itens:
+                if i.file_size > 1024 * 1024 and i.file_size / max(i.compress_size, 1) > razao_maxima:
+                    raise ErroImportacao(msg)
+                if i.filename.lower().endswith((".xml", ".rels", ".vml")):
+                    with z.open(i) as f:
+                        inicio = f.read(4096)
+                    if b"<!DOCTYPE" in inicio.upper() or b"<!ENTITY" in inicio.upper():
+                        raise ErroImportacao(msg)
+    except zipfile.BadZipFile as e:
+        raise ErroImportacao(msg) from e
+
+
+def xml_protegido_por_defusedxml() -> bool:
+    """O openpyxl usa o defusedxml automaticamente quando ele está instalado."""
+    try:
+        from openpyxl.xml import DEFUSEDXML
+        return bool(DEFUSEDXML)
+    except ImportError:
+        return False
+
+
 def _abrir(caminho: Path):
     sufixo = caminho.suffix.lower()
     if sufixo in (".xlsx", ".xlsm"):
+        conferir_arquivo_xlsx(caminho)
         # read_only: lê linha a linha, adequado a arquivos grandes.
         # data_only: usa o último valor calculado das fórmulas (coluna "Sistemas").
         return openpyxl.load_workbook(caminho, read_only=True, data_only=True)
@@ -485,6 +527,8 @@ def excluir_importacao(con, importacao_id: int, usuario: str | None, caminho_ban
     - Conflitos pendentes desta importação são descartados.
     - A importação continua no histórico, marcada como excluída.
     """
+    from .usuarios import exigir_permissao
+    exigir_permissao(con, usuario, "excluir_importacao")   # segurança B9
     p = previa_exclusao(con, importacao_id)
     if p.ja_excluida:
         raise ValueError("Esta importação já foi excluída.")

@@ -9,4 +9,20 @@ WorkingDirectory=/opt/receita-cnb/app
 Environment=CLOUD_FINANCE_DB=/var/lib/receita-cnb/cloud_finance.db
 Environment=CLOUD_FINANCE_BACKUP_DIR=/var/backups/receita-cnb
 Environment=CLOUD_FINANCE_BACKUP_DIAS=30
+Environment=CLOUD_FINANCE_LOG_DIR=/var/log/receita-cnb
 ExecStart=/opt/receita-cnb/app/.venv/bin/python scripts/backup_automatico.py
+# Endurecimento (segurança B6)
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+ReadWritePaths=/var/lib/receita-cnb /var/backups/receita-cnb /var/log/receita-cnb

@@ -16,6 +16,7 @@ from .test_importacao import REFERENCIA, BaseBanco
 class BaseImportado(BaseBanco):
     def setUp(self):
         super().setUp()
+        self.criar_admin_teste()
         self.analise = analisar_arquivo(REFERENCIA)
         confirmar_importacao(self.con, self.analise, "2026-11-09")
 

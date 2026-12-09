@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .marca import NOME_SISTEMA, PREFIXO_ARQUIVOS
+from . import log_externo
 from .trava import trava_gravacao
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -140,7 +141,8 @@ CREATE TABLE IF NOT EXISTS usuarios (
     criado_em         TEXT NOT NULL,
     ultimo_acesso     TEXT,
     tentativas_falhas INTEGER NOT NULL DEFAULT 0,
-    bloqueado_ate     TEXT
+    bloqueado_ate     TEXT,
+    credencial_versao INTEGER NOT NULL DEFAULT 0   -- muda a cada troca de senha: derruba sessões abertas
 );
 
 CREATE TABLE IF NOT EXISTS auditoria (
@@ -217,6 +219,8 @@ def _inicializar(con) -> None:
     for nome in ("excluida_em", "excluida_por", "backup_exclusao"):
         if nome not in cols:
             con.execute(f"ALTER TABLE importacoes ADD COLUMN {nome} TEXT")
+    if "credencial_versao" not in {r[1] for r in con.execute("PRAGMA table_info(usuarios)")}:
+        con.execute("ALTER TABLE usuarios ADD COLUMN credencial_versao INTEGER NOT NULL DEFAULT 0")
     con.commit()
 
 
@@ -267,6 +271,8 @@ def registrar_auditoria(con, usuario: str | None, acao: str, detalhes: str = "")
         "INSERT INTO auditoria (momento, usuario, acao, detalhes) VALUES (?,?,?,?)",
         (agora(), usuario, acao, detalhes),
     )
+    # Segurança (B3): cópia em arquivo fora da pasta do banco; sobrevive a uma restauração de backup
+    log_externo.registrar(acao, usuario, detalhes, getattr(con, "caminho", None))
 
 
 def fazer_backup(destino_dir: Path | str | None = None, caminho: Path | str | None = None) -> Path:

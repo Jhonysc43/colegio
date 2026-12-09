@@ -1,13 +1,12 @@
 """Importações: prévia, validação, confirmação e histórico."""
 from __future__ import annotations
 
-import tempfile
 from datetime import date
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
+from core.arquivos import arquivo_temporario, nome_exibicao, sufixo_seguro
 from core.formatos import formatar_brl, formatar_data
 from core.importacao import (ErroImportacao, analisar_arquivo, arquivo_ja_importado, confirmar_importacao,
                              excluir_importacao, listar_abas, previa_exclusao)
@@ -40,23 +39,23 @@ def pagina(con):
         historico(con)
         return
 
-    tmpdir = Path(tempfile.mkdtemp())
-    caminho = tmpdir / arquivo.name
-    caminho.write_bytes(arquivo.getvalue())  # cópia temporária; o arquivo de origem não é alterado
+    nome = nome_exibicao(arquivo.name)  # nome do cliente: só para exibir e auditar, nunca como caminho
+    # cópia temporária com nome fixo, apagada logo após a leitura; o arquivo de origem não é alterado
+    with arquivo_temporario(arquivo.getvalue(), sufixo_seguro(arquivo.name, (".xlsx", ".xlsm", ".xls"), ".xlsx")) \
+            as caminho:
+        try:
+            abas = listar_abas(caminho)
+        except ErroImportacao as e:
+            st.error(str(e))
+            return
+        aba = st.selectbox("Aba", abas) if len(abas) > 1 else abas[0]
 
-    try:
-        abas = listar_abas(caminho)
-    except ErroImportacao as e:
-        st.error(str(e))
-        return
-    aba = st.selectbox("Aba", abas) if len(abas) > 1 else abas[0]
-
-    try:
-        with st.spinner("Lendo e validando a planilha..."):
-            a = analisar_arquivo(caminho, aba=aba, nome_original=arquivo.name)
-    except ErroImportacao as e:
-        st.error(str(e))
-        return
+        try:
+            with st.spinner("Lendo e validando a planilha..."):
+                a = analisar_arquivo(caminho, aba=aba, nome_original=nome)
+        except ErroImportacao as e:
+            st.error(str(e))
+            return
 
     t = a.totais()
     c1, c2, c3, c4, c5 = st.columns(5)

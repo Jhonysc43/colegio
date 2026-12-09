@@ -11,6 +11,10 @@ from .test_importacao import REFERENCIA, BaseBanco
 
 
 class TestExclusao(BaseBanco):
+    def setUp(self):
+        super().setUp()
+        self.criar_admin_teste()
+
     def excluir(self, imp_id):
         return excluir_importacao(self.con, imp_id, "teste", self.db, self.tmp / "bk")
 

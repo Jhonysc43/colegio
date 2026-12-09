@@ -185,6 +185,8 @@ def validar_regras(regras: list[dict]) -> list[str]:
 
 def salvar_regras(con, regras: list[dict], usuario: str | None) -> None:
     """Substitui o conjunto de regras (tudo ou nada) e registra antes/depois na auditoria."""
+    from .usuarios import exigir_permissao
+    exigir_permissao(con, usuario, "editar_regras")   # segurança B9
     erros = validar_regras(regras)
     if erros:
         raise ValueError(" ".join(erros))
@@ -204,6 +206,8 @@ def salvar_regras(con, regras: list[dict], usuario: str | None) -> None:
 
 
 def salvar_grupos(con, grupos: dict[str, str], usuario: str | None) -> None:
+    from .usuarios import exigir_permissao
+    exigir_permissao(con, usuario, "editar_receitas")   # segurança B9
     from .banco import transacao
     antes = carregar_grupos(con)
     with transacao(con):
